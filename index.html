@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<title>Insole Heaters</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #000000; --muted: #4a4a4a; --card: #f1f1f1; --line: #c8c8c8;
+    --heat: #e85d00; --heat-fg: #ffffff; --off: #1f1f1f; --off-fg: #ffffff;
+    --warn: #c40000; --warn-bg: #ffe3e3; --ok: #0a7a2f; --focus: #0057d9;
+    --radius: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --fg: #ffffff; --muted: #c2c2c2; --card: #1b1b1b; --line: #3a3a3a;
+      --heat: #ff7a1a; --heat-fg: #000000; --off: #ffffff; --off-fg: #000000;
+      --warn: #ff5a5a; --warn-bg: #3a0d0d; --ok: #45d07a; --focus: #6aa8ff;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 600 18px/1.3 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    min-height: 100dvh; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+  button:disabled { opacity: .4; cursor: default; }
+  main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 18px; max-width: 560px; width: 100%; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+  header h1 { font-size: 26px; margin: 0; letter-spacing: -0.02em; }
+  .icon-btn { width: 56px; height: 56px; border-radius: 16px; background: var(--card); display: grid; place-items: center; font-size: 28px; }
+  .banner { border-radius: var(--radius); padding: 16px; font-size: 19px; background: var(--warn-bg); color: var(--warn); border: 3px solid var(--warn); }
+  .banner p { margin: 6px 0 0; color: var(--fg); font-weight: 500; font-size: 17px; }
+
+  /* pack cards */
+  .packs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pack { background: var(--card); border-radius: var(--radius); padding: 14px; text-align: left; min-height: 150px;
+          display: flex; flex-direction: column; gap: 6px; border: 3px solid transparent; width: 100%; }
+  .pack.single { grid-column: span 2; }
+  .pack .top { display: flex; align-items: center; gap: 10px; }
+  .side { font-size: 30px; font-weight: 800; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--fg); color: var(--bg); flex: none; }
+  .side.unknown { font-size: 20px; }
+  .pack .name { font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pct { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .pct small { font-size: 22px; }
+  .bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--fg); }
+  .pack .state { font-size: 17px; }
+  .pack.low { border-color: var(--warn); background: var(--warn-bg); }
+  .pack.low .bar i { background: var(--warn); }
+  .pack.low .state { color: var(--warn); }
+  .pack.away { border: 3px dashed var(--line); }
+  .pack.away .state { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+  .add { background: transparent; border: 3px dashed var(--line); border-radius: var(--radius); min-height: 150px; font-size: 20px; }
+
+  /* level */
+  .readout { text-align: center; padding: 4px 0 0; }
+  .readout .big { font-size: 64px; font-weight: 850; letter-spacing: -0.04em; line-height: 1; }
+  .readout .sub { color: var(--muted); font-size: 18px; min-height: 24px; margin-top: 6px; }
+  .levels { display: grid; gap: 12px; margin-top: auto; }
+  .lvl { min-height: 84px; border-radius: var(--radius); font-size: 30px; font-weight: 800; background: var(--card);
+         border: 4px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .lvl .n { font-size: 20px; font-weight: 700; opacity: .75; }
+  .lvl.on { background: var(--heat); color: var(--heat-fg); border-color: var(--heat); }
+  .lvl.off.on { background: var(--off); color: var(--off-fg); border-color: var(--off); }
+  .lvl.pending { border-style: dashed; border-color: var(--heat); }
+  .lvl:active { transform: scale(0.985); }
+
+  .primary { min-height: 84px; border-radius: var(--radius); background: var(--heat); color: var(--heat-fg); font-size: 26px; font-weight: 800; width: 100%; }
+  .secondary { min-height: 64px; border-radius: 16px; background: var(--card); border: 3px solid var(--line); font-size: 20px; width: 100%; padding: 0 16px; }
+  .danger { color: var(--warn); border-color: var(--warn); }
+  .hint { color: var(--muted); font-weight: 500; font-size: 17px; text-align: center; margin: 0; }
+
+  /* settings */
+  .section { background: var(--card); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .section h2 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+  .row .k { color: var(--muted); font-weight: 600; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .seg button { min-height: 58px; border-radius: 14px; background: var(--bg); border: 3px solid var(--line); font-size: 18px; }
+  .seg button.sel { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .stepper { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; }
+  .stepper button { height: 58px; border-radius: 14px; background: var(--bg); border: 3px solid var(--line); font-size: 30px; }
+  .stepper output { text-align: center; font-size: 22px; font-weight: 800; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .note { font-weight: 500; font-size: 16px; color: var(--muted); margin: 0; }
+  .note a { color: var(--focus); }
+  ol.steps { margin: 0; padding-left: 22px; font-weight: 500; font-size: 17px; display: grid; gap: 6px; }
+
+  /* modal */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet { background: var(--bg); width: 100%; max-width: 560px; border-radius: 24px 24px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+  .sheet h2 { margin: 0; font-size: 26px; }
+  .sheet p { margin: 0; font-size: 19px; font-weight: 500; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="modal" class="modal hidden"></div>
+
+<script type="module">
+import { UUID, MAX_LEVEL, Command, parseStatus, parseSettings, encodeSettings, levelName, sideFromName, DEFAULT_SETTINGS } from './protocol.js';
+
+const FIRMWARE = { version: '1.0.0', file: 'firmware/insole-heater-1.0.0.zip' };
+const demo = new URLSearchParams(location.search).has('demo');
+const $app = document.getElementById('app');
+const $modal = document.getElementById('modal');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ------------------------------------------------------------------------------------------ packs
+class Pack {
+  constructor(device) {
+    this.device = device;
+    this.id = device.id;
+    this.name = device.name || 'Heater';
+    this.connected = false;
+    this.connecting = false;
+    this.status = null;
+    this.settings = null;
+    this.firmware = null;
+    this.chars = {};
+    this.pendingLevel = null;
+    this.keepAway = false;            // we let go on purpose (firmware update): don't reconnect
+    this.q = Promise.resolve();       // GATT operations one at a time
+    device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+  }
+  get side() { return sideFromName(this.name); }
+  get level() { return this.status ? this.status.level : null; }
+  run(fn) { const p = this.q.then(fn); this.q = p.catch(() => {}); return p; }
+
+  async connect(quiet = false) {
+    if (this.connected || this.connecting) return;
+    this.connecting = true; this.keepAway = false; render();
+    try {
+      const server = await withTimeout(this.device.gatt.connect(), 12000);
+      const svc = await server.getPrimaryService(UUID.service);
+      for (const k of ['level', 'status', 'settings', 'name', 'command']) this.chars[k] = await svc.getCharacteristic(UUID[k]);
+      this.chars.status.addEventListener('characteristicvaluechanged', (e) => this.onStatus(e.target.value));
+      this.chars.level.addEventListener('characteristicvaluechanged', () => {});
+      await this.chars.status.startNotifications();
+      this.onStatus(await this.chars.status.readValue());
+      this.settings = parseSettings(await this.chars.settings.readValue()) || { ...DEFAULT_SETTINGS };
+      const n = new TextDecoder().decode(await this.chars.name.readValue());
+      if (n) this.name = n;
+      try {
+        const dis = await server.getPrimaryService(UUID.deviceInfo);
+        this.firmware = new TextDecoder().decode(await (await dis.getCharacteristic(UUID.firmwareRevision)).readValue());
+      } catch { /* optional */ }
+      this.connected = true;
+      remember(this);
+    } catch (e) {
+      this.connected = false;
+      try { this.device.gatt.disconnect(); } catch {}
+      if (!quiet) toast(`Couldn't connect to ${this.name}. Press its button to wake it, then try again.`);
+    } finally {
+      this.connecting = false; render();
+    }
+  }
+  onStatus(value) {
+    const s = parseStatus(value);
+    if (!s) return;
+    this.status = s;
+    if (this.pendingLevel !== null && s.level === this.pendingLevel) this.pendingLevel = null;
+    render();
+  }
+  onDisconnect() {
+    const was = this.connected;
+    this.connected = false; this.status = null; this.chars = {};
+    render();
+    if (was && !this.keepAway) setTimeout(() => this.connect(true), 1500);   // try once quietly
+  }
+  setLevel(l) {
+    if (!this.connected) return;
+    this.pendingLevel = l;
+    clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => { this.pendingLevel = null; render(); }, 4000);
+    render();
+    return this.run(() => this.chars.level.writeValueWithResponse(new Uint8Array([l]))).catch(() => toast(`${this.name} didn't take the change.`));
+  }
+  command(c) { return this.connected && this.run(() => this.chars.command.writeValueWithResponse(new Uint8Array([c]))); }
+  saveSettings(s) {
+    this.settings = s; render();
+    return this.run(async () => {
+      await this.chars.settings.writeValueWithResponse(encodeSettings(s));
+      this.settings = parseSettings(await this.chars.settings.readValue()) || s;
+      render();
+    });
+  }
+  rename(name) {
+    return this.run(async () => {
+      await this.chars.name.writeValueWithResponse(new TextEncoder().encode(name.slice(0, 20)));
+      this.name = name; remember(this); render();
+    });
+  }
+  letGo() { this.keepAway = true; try { this.device.gatt.disconnect(); } catch {} }
+}
+
+// A pretend pack for ?demo: same interface, no Bluetooth.
+class DemoPack {
+  constructor(id, name, pct, flags = {}) {
+    this.id = id; this.name = name; this.connected = true; this.connecting = false; this.firmware = '1.0.0';
+    this.settings = { ...DEFAULT_SETTINGS }; this.pendingLevel = null; this.keepAway = false;
+    this.status = { level: 0, percent: pct, millivolts: 3600 + pct * 6, dutyPercent: 0, chipTempC: 4, powerMilliwatts: 0, autoOffMinutes: 0,
+      usb: false, charging: false, charged: false, heating: false, lowBattery: false, updateArmed: false, tooHot: false, waitingForButton: false, ...flags };
+  }
+  get side() { return sideFromName(this.name); }
+  get level() { return this.status.level; }
+  connect() { this.connected = true; render(); }
+  setLevel(l) {
+    this.pendingLevel = l; render();
+    setTimeout(() => {
+      const heat = l > 0 && !this.status.lowBattery && !this.status.usb;
+      Object.assign(this.status, { level: l, heating: heat, dutyPercent: heat ? l * 9 : 0, powerMilliwatts: heat ? l * 110 : 0 });
+      this.pendingLevel = null; render();
+    }, 350);
+  }
+  command(c) {
+    if (c === Command.armUpdate) {
+      this.status.waitingForButton = true; render();
+      setTimeout(() => { this.status.waitingForButton = false; this.status.updateArmed = true; render(); }, 2500);
+    }
+  }
+  saveSettings(s) { this.settings = s; render(); }
+  rename(n) { this.name = n; render(); }
+  letGo() { this.keepAway = true; this.connected = false; render(); }
+}
+
+const packs = [];
+const sorted = () => [...packs].sort((a, b) => (a.side || 'Z').localeCompare(b.side || 'Z') || a.name.localeCompare(b.name));
+
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
+function remember(pack) {
+  try {
+    const known = JSON.parse(localStorage.getItem('packs') || '{}');
+    known[pack.id] = pack.name;
+    localStorage.setItem('packs', JSON.stringify(known));
+  } catch {}
+}
+
+async function addPack() {
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [UUID.service] }],
+      optionalServices: [UUID.deviceInfo],
+    });
+    let pack = packs.find((p) => p.id === device.id);
+    if (!pack) { pack = new Pack(device); packs.push(pack); }
+    await pack.connect();
+  } catch (e) {
+    if (e && e.name !== 'NotFoundError') toast('Bluetooth said: ' + (e.message || e));
+  }
+}
+
+async function restoreKnown() {
+  // Browsers that remember permitted devices (Chrome) let us reconnect without the picker.
+  if (!navigator.bluetooth?.getDevices) return;
+  try {
+    const devices = await navigator.bluetooth.getDevices();
+    for (const d of devices) {
+      if (!packs.find((p) => p.id === d.id)) packs.push(new Pack(d));
+    }
+    render();
+    for (const p of packs) p.connect(true);
+  } catch {}
+}
+
+// ------------------------------------------------------------------------------------------ views
+let view = 'main';
+let toastMsg = '', toastTimer;
+function toast(msg) { toastMsg = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastMsg = ''; render(); }, 6000); render(); }
+
+function batteryState(p) {
+  if (p.connecting) return 'Connecting…';
+  if (!p.connected) return p.keepAway ? 'Ready to update' : 'Tap to reconnect';
+  const s = p.status;
+  if (!s) return 'Connected';
+  if (s.lowBattery) return 'Battery low · heat off';
+  if (s.tooHot) return 'Too hot · heat off';
+  if (s.charging) return 'Charging';
+  if (s.charged) return 'Charged';
+  if (s.usb && s.level) return 'Heat waits for unplug';
+  if (s.heating) return `Heating · ${(s.powerMilliwatts / 1000).toFixed(1)} W`;
+  return 'Heat off';
+}
+
+function packCard(p, single) {
+  const s = p.status;
+  const pct = s ? s.percent : null;
+  const low = s && (s.lowBattery || s.percent <= 15);
+  const side = p.side;
+  const cls = ['pack', single ? 'single' : '', low ? 'low' : '', !p.connected ? 'away' : ''].join(' ');
+  return `<button class="${cls}" data-act="card" data-id="${esc(p.id)}" aria-label="${esc(p.name)}">
+    <div class="top"><div class="side ${side ? '' : 'unknown'}">${side || '?'}</div><div class="name">${esc(p.name)}</div></div>
+    <div class="pct">${pct === null ? '–' : pct}<small>${pct === null ? '' : '%'}</small></div>
+    <div class="bar"><i style="width:${pct ?? 0}%"></i></div>
+    <div class="state">${esc(batteryState(p))}</div>
+  </button>`;
+}
+
+function readout() {
+  const on = packs.filter((p) => p.connected && p.status);
+  if (!on.length) return { big: '—', sub: packs.length ? 'No pack connected' : '' };
+  const presets = on[0].settings?.presets ?? DEFAULT_SETTINGS.presets;
+  const levels = [...new Set(on.map((p) => p.level))];
+  if (levels.length === 1) {
+    const l = levels[0];
+    return { big: levelName(l, presets), sub: l ? `Level ${l} of ${MAX_LEVEL}${on.length > 1 ? ' · both packs' : ''}` : (on.length > 1 ? 'Both packs' : '') };
+  }
+  return { big: 'Mixed', sub: on.map((p) => `${p.side || p.name}: ${levelName(p.level, p.settings?.presets)}`).join(' · ') };
+}
+
+function renderMain() {
+  const list = sorted();
+  const on = list.filter((p) => p.connected);
+  const presets = on[0]?.settings?.presets ?? DEFAULT_SETTINGS.presets;
+  const confirmed = on.length && on.every((p) => p.level === on[0].level) ? on[0].level : null;
+  const pending = on.find((p) => p.pendingLevel !== null)?.pendingLevel ?? null;
+  const r = readout();
+  const btn = (label, level, extra = '') => {
+    const cls = ['lvl', extra, confirmed === level ? 'on' : '', pending === level && confirmed !== level ? 'pending' : ''].join(' ');
+    return `<button class="${cls}" data-act="level" data-level="${level}" ${on.length ? '' : 'disabled'}>
+      <span>${label}</span><span class="n">${level ? level : ''}</span></button>`;
+  };
+  const away = list.filter((p) => !p.connected && !p.connecting && !p.keepAway);
+  return `
+    <header><h1>Heaters</h1>${list.length ? '<button class="icon-btn" data-act="settings" aria-label="Settings">⚙︎</button>' : ''}</header>
+    ${unsupportedBanner()}
+    ${toastMsg ? `<div class="banner" role="status">${esc(toastMsg)}</div>` : ''}
+    ${list.length === 0 ? `
+      <div class="section">
+        <h2>Add your packs</h2>
+        <ol class="steps">
+          <li>Press a pack's button so it wakes up.</li>
+          <li>Tap <b>Connect a pack</b> and pick it from the list.</li>
+          <li>Do the same for the other pack.</li>
+        </ol>
+      </div>
+      <button class="primary" data-act="add" ${navigator.bluetooth || demo ? '' : 'disabled'}>Connect a pack</button>
+      <p class="hint">Open this page before you lose signal. <a href="?demo" style="color:inherit">Try the demo</a></p>
+    ` : `
+      ${away.length ? `<button class="banner" data-act="reconnect" style="text-align:left">
+        ${away.length === 1 ? esc(away[0].name) + ' is' : 'Packs are'} not connected — tap to reconnect
+        <p>Press the pack's button first if it was asleep.</p></button>` : ''}
+      <div class="packs">
+        ${list.map((p) => packCard(p, list.length === 1)).join('')}
+        ${list.length === 1 ? '' : ''}
+      </div>
+      ${list.length < 2 ? `<button class="secondary" data-act="add">+ Connect another pack</button>` : ''}
+      <div class="readout"><div class="big">${esc(r.big)}</div><div class="sub">${esc(r.sub)}</div></div>
+      <div class="levels">
+        ${btn('High', presets[2])}
+        ${btn('Medium', presets[1])}
+        ${btn('Low', presets[0])}
+        ${btn('Off', 0, 'off')}
+      </div>
+    `}`;
+}
+
+function seg(act, id, options, current) {
+  return `<div class="seg">${options.map(([v, label]) =>
+    `<button class="${v === current ? 'sel' : ''}" data-act="${act}" data-id="${esc(id)}" data-v="${v}">${label}</button>`).join('')}</div>`;
+}
+
+function stepper(id, i, value) {
+  return `<div class="row"><span>${['Low', 'Medium', 'High'][i]}</span></div>
+    <div class="stepper">
+      <button data-act="preset" data-id="${esc(id)}" data-i="${i}" data-d="-1" aria-label="Lower">−</button>
+      <output>Level ${value}</output>
+      <button data-act="preset" data-id="${esc(id)}" data-i="${i}" data-d="1" aria-label="Higher">+</button>
+    </div>`;
+}
+
+function renderSettings() {
+  const list = sorted();
+  return `
+    <header><button class="icon-btn" data-act="back" aria-label="Back">‹</button><h1>Settings</h1><span style="width:56px"></span></header>
+    ${toastMsg ? `<div class="banner" role="status">${esc(toastMsg)}</div>` : ''}
+    ${list.map((p) => {
+      const s = p.status, st = p.settings ?? DEFAULT_SETTINGS;
+      return `<div class="section">
+        <h2><span class="side ${p.side ? '' : 'unknown'}" style="width:40px;height:40px;font-size:24px">${p.side || '?'}</span>${esc(p.name)}</h2>
+        ${p.connected ? `
+          <div class="row"><span class="k">Battery</span><span>${s ? `${s.percent}% · ${(s.millivolts / 1000).toFixed(2)} V` : '–'}</span></div>
+          <div class="row"><span class="k">Heater</span><span>${s?.heating ? `${s.dutyPercent}% on · ${(s.powerMilliwatts / 1000).toFixed(2)} W` : 'Off'}</span></div>
+          <div class="row"><span class="k">Pack temperature</span><span>${s ? s.chipTempC + ' °C' : '–'}</span></div>
+          ${s?.autoOffMinutes ? `<div class="row"><span class="k">Auto-off in</span><span>${Math.floor(s.autoOffMinutes / 60)} h ${s.autoOffMinutes % 60} min</span></div>` : ''}
+          <div class="row"><span class="k">Firmware</span><span>${esc(p.firmware || '–')}</span></div>
+          <p class="note">Which foot is this pack for?</p>
+          <div class="two">
+            <button class="secondary" data-act="side" data-id="${esc(p.id)}" data-v="L">Left</button>
+            <button class="secondary" data-act="side" data-id="${esc(p.id)}" data-v="R">Right</button>
+          </div>
+          <button class="secondary" data-act="identify" data-id="${esc(p.id)}">Blink its light</button>
+          <h2 style="font-size:19px;margin-top:6px">Button levels</h2>
+          ${[0, 1, 2].map((i) => stepper(p.id, i, st.presets[i])).join('')}
+          <h2 style="font-size:19px;margin-top:6px">Light brightness</h2>
+          ${seg('led', p.id, [[0, 'Off'], [20, 'Dim'], [60, 'Normal'], [100, 'Bright']], st.ledBrightness)}
+          <h2 style="font-size:19px;margin-top:6px">Auto-off</h2>
+          ${seg('autooff', p.id, [[0, 'Never'], [2, '2 h'], [4, '4 h'], [8, '8 h']], st.autoOffHours)}
+          ${s?.usb ? '' : `<button class="secondary danger" data-act="poweroff" data-id="${esc(p.id)}">Power off</button>`}
+          <button class="secondary" data-act="update" data-id="${esc(p.id)}">Prepare firmware update</button>
+        ` : `<button class="secondary" data-act="card" data-id="${esc(p.id)}">${p.connecting ? 'Connecting…' : 'Reconnect'}</button>`}
+        <button class="secondary danger" data-act="forget" data-id="${esc(p.id)}">Remove from this page</button>
+      </div>`;
+    }).join('')}
+    ${list.length < 2 ? '<button class="secondary" data-act="add">+ Connect another pack</button>' : ''}
+    <div class="section">
+      <h2>Firmware updates</h2>
+      <p class="note">This page can't send firmware itself. Use Nordic's free <b>nRF Connect</b> app (or the Mac/iPhone app from the project):</p>
+      <ol class="steps">
+        <li>Download <a href="${FIRMWARE.file}" download>firmware ${FIRMWARE.version}</a> to the phone.</li>
+        <li>Tap <b>Prepare firmware update</b> on the pack above and press its button when asked.</li>
+        <li>Within 2 minutes, open nRF Connect, connect to the pack, tap <b>DFU</b> and pick the file.</li>
+      </ol>
+      <p class="note">If an update is interrupted the pack shows up as <b>AdaDFU</b>: send it the file the same way.</p>
+    </div>
+    <div class="section">
+      <h2>About</h2>
+      <p class="note">Works in Chrome or Edge on a computer or Android, and on iPhone in the <b>Bluefy</b> browser (Safari has no Bluetooth). A pack takes one connection at a time, so close other apps connected to it. ${demo ? '' : '<a href="?demo">Try the demo</a>.'}</p>
+    </div>`;
+}
+
+function unsupportedBanner() {
+  if (navigator.bluetooth || demo) return '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  return `<div class="banner">This browser can't use Bluetooth.
+    <p>${ios ? 'On iPhone, open this page in the free <b>Bluefy</b> browser from the App Store. Safari can\'t talk to Bluetooth devices.'
+              : 'Use Chrome or Edge.'} <a href="?demo">See the demo</a>.</p></div>`;
+}
+
+// Only touch the DOM when something visible changed: replacing buttons mid-tap can swallow the tap.
+let lastHtml = '';
+function render() {
+  const html = view === 'settings' ? renderSettings() : renderMain();
+  if (html !== lastHtml) { $app.innerHTML = html; lastHtml = html; }
+  renderModal();
+}
+
+// ------------------------------------------------------------------------------------------ firmware update hand-off
+let updating = null;   // pack being prepared
+let lastModal = '';
+function renderModal() {
+  const p = updating;
+  if (!p) { $modal.classList.add('hidden'); $modal.innerHTML = ''; lastModal = ''; return; }
+  const s = p.status;
+  let body;
+  if (p.keepAway) {
+    body = `<h2>Ready for nRF Connect</h2>
+      <p>${esc(p.name)} will accept an update for the next 2 minutes. Open <b>nRF Connect</b>, connect to it, tap <b>DFU</b> and choose the firmware file.</p>
+      <button class="primary" data-act="modal-close">Done</button>`;
+  } else if (s?.updateArmed) {
+    body = `<h2 class="pulse">Handing over…</h2>`;
+    if (!p.handingOver) { p.handingOver = true; setTimeout(() => { p.letGo(); p.handingOver = false; render(); }, 300); }
+  } else if (s?.waitingForButton) {
+    body = `<h2 class="pulse">Press the pack's button once</h2><p>Its light is double-blinking.</p>
+      <button class="secondary" data-act="modal-cancel">Cancel</button>`;
+  } else {
+    body = `<h2 class="pulse">Asking the pack…</h2><button class="secondary" data-act="modal-cancel">Cancel</button>`;
+  }
+  const html = `<div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
+  if (html !== lastModal) { $modal.innerHTML = html; lastModal = html; }
+  $modal.classList.remove('hidden');
+}
+
+// ------------------------------------------------------------------------------------------ input
+function find(id) { return packs.find((p) => p.id === id); }
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const p = b.dataset.id ? find(b.dataset.id) : null;
+  switch (b.dataset.act) {
+    case 'add': demo ? addDemo() : addPack(); break;
+    case 'level': { const l = +b.dataset.level; for (const q of packs) if (q.connected) q.setLevel(l); break; }
+    case 'card': if (p && !p.connected) p.connect(); break;
+    case 'reconnect': for (const q of packs) if (!q.connected && !q.keepAway) q.connect(); break;
+    case 'settings': view = 'settings'; render(); window.scrollTo(0, 0); break;
+    case 'back': view = 'main'; render(); window.scrollTo(0, 0); break;
+    case 'identify': p?.command(Command.identify); break;
+    case 'side': {
+      const base = p.name.replace(/\s+(L|R|left|right)$/i, '').replace(/^(left|right)\s+/i, '') || 'Heater';
+      await p.rename(`${base} ${b.dataset.v}`.slice(0, 20));
+      break;
+    }
+    case 'preset': {
+      const st = { ...(p.settings ?? DEFAULT_SETTINGS) };
+      st.presets = [...st.presets];
+      const i = +b.dataset.i;
+      st.presets[i] = Math.max(1, Math.min(MAX_LEVEL, st.presets[i] + +b.dataset.d));
+      p.saveSettings(st);
+      break;
+    }
+    case 'led': p.saveSettings({ ...(p.settings ?? DEFAULT_SETTINGS), ledBrightness: +b.dataset.v }); break;
+    case 'autooff': p.saveSettings({ ...(p.settings ?? DEFAULT_SETTINGS), autoOffHours: +b.dataset.v }); break;
+    case 'poweroff': if (confirm(`Power off ${p.name}? Press its button to wake it.`)) p.command(Command.powerOff); break;
+    case 'forget':
+      if (confirm(`Remove ${p.name} from this page?`)) {
+        p.letGo?.();
+        try { await p.device?.forget?.(); } catch {}
+        packs.splice(packs.indexOf(p), 1);
+        render();
+      }
+      break;
+    case 'update': updating = p; p.command(Command.armUpdate); render(); break;
+    case 'modal-cancel': if (updating) updating.command(Command.cancelUpdate); updating = null; render(); break;
+    case 'modal-close': updating = null; render(); break;
+  }
+});
+
+function addDemo() {
+  const n = packs.length;
+  packs.push(n === 0 ? new DemoPack('demo-l', 'Heater L', 82) : new DemoPack('demo-r', 'Heater R', 14, { lowBattery: true }));
+  render();
+}
+
+// ------------------------------------------------------------------------------------------ start
+if (demo) { addDemo(); addDemo(); }
+render();
+if (!demo) restoreKnown();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
