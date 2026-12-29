@@ -8,7 +8,7 @@ A web page for controlling a pair of DIY Bluetooth heated-insole packs: set the 
 
 - **iPhone:** in the free **Bluefy** browser from the App Store. Safari can't use Bluetooth devices.
 - **Android, Mac, Windows:** in Chrome or Edge.
-- **Without signal:** open the page while you still have it. A service worker caches the page for offline use. This has worked in desktop Chrome; in Bluefy it hasn't been tested yet.
+- **Without signal:** open the page while you still have it. A service worker caches the page after the first visit; that's been checked in desktop Chrome, but not yet in Bluefy.
 
 ## Using it
 
