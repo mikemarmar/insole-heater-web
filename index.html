@@ -291,10 +291,10 @@ function batteryState(p) {
   if (!s) return 'Connected';
   if (s.lowBattery) return 'Battery low · heat off';
   if (s.tooHot) return 'Too hot · heat off';
+  if (s.heating) return `Heating · ${(s.powerMilliwatts / 1000).toFixed(1)} W`;
   if (s.charging) return 'Charging';
   if (s.charged) return 'Charged';
   if (s.usb && s.level) return 'Heat waits for unplug';
-  if (s.heating) return `Heating · ${(s.powerMilliwatts / 1000).toFixed(1)} W`;
   return 'Heat off';
 }
 
