@@ -1,5 +1,5 @@
 // Offline copy of the page: serve from the cache, refresh it in the background when online.
-const CACHE = 'insole-heaters-v1';
+const CACHE = 'insole-heaters-v2';
 const SHELL = ['./', 'index.html', 'protocol.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

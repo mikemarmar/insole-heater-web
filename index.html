@@ -122,8 +122,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // ------------------------------------------------------------------------------------------ packs
 class Pack {
   constructor(device) {
-    this.device = device;
-    this.id = device.id;
+    this.attach(device);
     this.name = device.name || 'Heater';
     this.connected = false;
     this.connecting = false;
@@ -134,14 +133,21 @@ class Pack {
     this.pendingLevel = null;
     this.keepAway = false;            // we let go on purpose (firmware update): don't reconnect
     this.q = Promise.resolve();       // GATT operations one at a time
-    device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+  }
+  // Use this BluetoothDevice object for the pack (a fresh one from the picker replaces a stale one).
+  attach(device) {
+    if (this.device === device) return;
+    this.device = device;
+    this.id = device.id;
+    device.addEventListener('gattserverdisconnected', () => { if (this.device === device) this.onDisconnect(); });
   }
   get side() { return sideFromName(this.name); }
   get level() { return this.status ? this.status.level : null; }
   run(fn) { const p = this.q.then(fn); this.q = p.catch(() => {}); return p; }
 
   async connect(quiet = false) {
-    if (this.connected || this.connecting) return;
+    if (this.connected || this.connecting) return this.connected;
+    this.lastError = null;
     this.connecting = true; this.keepAway = false; render();
     try {
       const server = await withTimeout(this.device.gatt.connect(), 12000);
@@ -162,11 +168,13 @@ class Pack {
       remember(this);
     } catch (e) {
       this.connected = false;
+      this.lastError = e;
       try { this.device.gatt.disconnect(); } catch {}
       if (!quiet) toast(`Couldn't connect to ${this.name}. Press its button to wake it, then try again.`);
     } finally {
       this.connecting = false; render();
     }
+    return this.connected;
   }
   onStatus(value) {
     const s = parseStatus(value);
@@ -266,8 +274,29 @@ async function addPack() {
   }
 }
 
+// A remembered pack Chrome hasn't seen advertising since the page loaded fails at once with "no
+// longer in range". On a tap we then open the picker straight away (the tap still counts, since the
+// failure is instant); picking the pack refreshes Chrome's view of it and connects.
+async function reconnect(p) {
+  if (await p.connect(true)) return;
+  if (demo || !navigator.bluetooth) return;
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [UUID.service] }],
+      optionalServices: [UUID.deviceInfo],
+    });
+    let target = packs.find((q) => q.id === device.id);
+    if (!target) { target = new Pack(device); packs.push(target); }
+    target.attach(device);
+    await target.connect();
+  } catch (e) {
+    if (e && e.name !== 'NotFoundError') toast('Bluetooth said: ' + (e.message || e));
+  }
+}
+
 async function restoreKnown() {
-  // Browsers that remember permitted devices (Chrome) let us reconnect without the picker.
+  // Browsers that remember permitted devices (Chrome, with its new Web Bluetooth permissions) let
+  // us reconnect without the picker, once the pack has been seen advertising.
   if (!navigator.bluetooth?.getDevices) return;
   try {
     const devices = await navigator.bluetooth.getDevices();
@@ -275,7 +304,17 @@ async function restoreKnown() {
       if (!packs.find((p) => p.id === d.id)) packs.push(new Pack(d));
     }
     render();
-    for (const p of packs) p.connect(true);
+    for (const p of packs) {
+      if (await p.connect(true)) continue;
+      if (p.device.watchAdvertisements) {
+        p.device.addEventListener('advertisementreceived', async function seen() {
+          p.device.removeEventListener('advertisementreceived', seen);
+          try { await p.device.unwatchAdvertisements?.(); } catch {}
+          p.connect(true);
+        });
+        p.device.watchAdvertisements().catch(() => {});
+      }
+    }
   } catch {}
 }
 
@@ -487,8 +526,8 @@ document.addEventListener('click', async (e) => {
   switch (b.dataset.act) {
     case 'add': demo ? addDemo() : addPack(); break;
     case 'level': { const l = +b.dataset.level; for (const q of packs) if (q.connected) q.setLevel(l); break; }
-    case 'card': if (p && !p.connected) p.connect(); break;
-    case 'reconnect': for (const q of packs) if (!q.connected && !q.keepAway) q.connect(); break;
+    case 'card': if (p && !p.connected && !p.connecting) reconnect(p); break;
+    case 'reconnect': { const q = packs.find((x) => !x.connected && !x.connecting && !x.keepAway); if (q) reconnect(q); break; }
     case 'settings': view = 'settings'; render(); window.scrollTo(0, 0); break;
     case 'back': view = 'main'; render(); window.scrollTo(0, 0); break;
     case 'identify': p?.command(Command.identify); break;
